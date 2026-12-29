@@ -102,6 +102,14 @@ func (m Model) rowLayout() rowLayout {
 }
 
 func (m Model) View() string {
+	if m.sel != nil && m.sel.dragged {
+		return m.sel.highlight(m.render())
+	}
+	return m.render()
+}
+
+// render draws the screen without the mouse selection over it.
+func (m Model) render() string {
 	if m.width == 0 {
 		return ""
 	}

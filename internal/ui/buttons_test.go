@@ -128,12 +128,12 @@ func TestClickingConfirmButtonsOverAPage(t *testing.T) {
 	top, left := (m.height-h)/2, (m.width-w)/2
 	row := ansi.Strip(strings.Split(box, "\n")[h-2])
 	x := left + ansi.StringWidth(row[:strings.Index(row, "y Yes")])
-	next, cmd := m.Update(tea.MouseMsg{X: x + 2, Y: top + h - 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	next, cmd := tap(m, x+2, top+h-2)
 	if cmd == nil || next.(Model).modal != nil {
 		t.Fatal("clicking Yes should answer yes and close")
 	}
 	m.modal = newConfirm("Delete branch fix/x?", yesCmd)
-	next, cmd = m.Update(tea.MouseMsg{X: 0, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	next, cmd = tap(m, 0, 0)
 	if cmd != nil || next.(Model).modal != nil {
 		t.Fatal("a click outside is No")
 	}

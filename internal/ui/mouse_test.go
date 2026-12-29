@@ -18,6 +18,16 @@ func wheelDown(x, y int) tea.MouseMsg {
 	return tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown}
 }
 
+func mouseUp(x, y int) tea.MouseMsg {
+	return tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft}
+}
+
+// tap is a whole click: the model acts when the button comes up.
+func tap(m Model, x, y int) (tea.Model, tea.Cmd) {
+	next, _ := m.Update(click(x, y))
+	return next.(Model).Update(mouseUp(x, y))
+}
+
 // findRow returns the screen row and column where text first appears.
 func findRow(t *testing.T, view, text string) (x, y int) {
 	t.Helper()
@@ -38,18 +48,18 @@ func TestDashboardClickSelectsThenOpens(t *testing.T) {
 	m.sections = ado.Classify("me", []ado.PullRequest{pr}, nil)
 
 	x, y := findRow(t, m.View(), "fix: click me")
-	next, _ := m.Update(click(x, y))
+	next, _ := tap(m, x, y)
 	m = next.(Model)
 	if m.detail != nil || m.cursor != y-1 {
 		t.Fatalf("first click: detail open=%v cursor=%d", m.detail != nil, m.cursor)
 	}
-	next, _ = m.Update(click(x, y))
+	next, _ = tap(m, x, y)
 	if next.(Model).detail == nil {
 		t.Fatal("second click on the selected PR should open it")
 	}
 
 	_, hy := findRow(t, m.View(), "Wait for approval")
-	next, _ = m.Update(click(4, hy))
+	next, _ = tap(m, 4, hy)
 	if !next.(Model).collapsed[ado.SectionNeedsReview] {
 		t.Fatal("clicking a section header should collapse it")
 	}

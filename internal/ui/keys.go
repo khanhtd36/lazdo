@@ -215,7 +215,7 @@ var (
 		{keys: ":", desc: "command palette: what you can do to the selected item and what holds it", press: ":", hint: "commands"},
 		{keys: "q", desc: "quit (anywhere outside a text box)", hint: "quit"},
 		{keys: "ctrl+c", desc: "quit, even while typing"},
-		{keys: "mouse", desc: "click selects, click again opens, wheel scrolls"},
+		{keys: "mouse", desc: "click selects, click again opens, wheel scrolls, drag copies text"},
 	}
 )
 

@@ -357,7 +357,12 @@ selects whole lines and `y` copies them: the original text, without line
 numbers, colors or wrap breaks (logs without their timestamps). With
 nothing selected, `y` opens the Copy menu (current line, whole log, file
 path, URLs, commit IDs, …); on a tag it copies the tag name. Inside a comment thread, `y` copies the
-comment's markdown. Shift+drag still uses the terminal's own selection.
+comment's markdown.
+
+Everywhere else, dragging the mouse highlights the text on screen (a title,
+a description, a comment, a list row), keeping to the pane it starts in,
+and copies it when you let go. Shift+drag still uses the terminal's own
+selection.
 
 ### Mouse
 
@@ -366,8 +371,6 @@ thread, a commit, a file's diff). Click section headers to collapse them,
 tabs to switch, and the vote / complete buttons and menu items to act; a
 click outside a menu closes it. In the diff, a click picks the line and the
 side. The wheel scrolls whatever is under the pointer.
-
-lazdo captures the mouse, so select text with shift+drag.
 
 ## Development
 

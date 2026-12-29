@@ -30,6 +30,7 @@ type row struct {
 type Model struct {
 	client   *ado.Client
 	interval time.Duration
+	sel      *screenSel // text dragged over with the mouse
 
 	me        ado.Identity
 	sections  []ado.Section
@@ -327,6 +328,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = string(msg)
 		}
 	case tea.KeyMsg:
+		m.sel = nil
 		if msg.String() == "q" && !m.inTextInput() {
 			return m, tea.Quit
 		}
@@ -370,6 +372,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.onKey(msg)
 	case tea.MouseMsg:
+		cmd, click, taken := m.selectionMouse(msg)
+		if click != nil {
+			msg = *click
+		} else if taken {
+			return m, cmd
+		}
 		if m.help != nil {
 			if d := wheelDelta(msg); d != 0 {
 				m.help.move(d)
