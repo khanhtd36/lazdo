@@ -238,6 +238,8 @@ func (m Model) modalMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.modal, cmd = dm.clickRow(msg.Y - top - 1)
+	case *imageViewer:
+		m.modal = nil
 	}
 	return m, cmd
 }
@@ -275,6 +277,9 @@ func (d *detailModel) overviewMouse(msg tea.MouseMsg, by int) tea.Cmd {
 		return nil // the frame
 	}
 	line := d.vp.YOffset + by - 1 // below the pane's top edge
+	if cmd, ok := d.imageAt(d.overviewImages, line, msg.X-1); ok {
+		return cmd
+	}
 	if p, ok := d.buildLines[line]; ok {
 		return d.openPolicyRun(p)
 	}
@@ -314,6 +319,11 @@ func (d *detailModel) filesMouse(msg tea.MouseMsg, by int) tea.Cmd {
 	}
 	if (!isClick(msg) && !isDrag(msg)) || by == 0 {
 		return nil // row 0 is the diff header
+	}
+	if isClick(msg) {
+		if cmd, ok := d.imageAt(d.diffImages(f.top, by), by-1, dx); ok {
+			return cmd
+		}
 	}
 	ch, fd := d.currentDiff()
 	if ch == nil || fd == nil || len(lines) == 0 {

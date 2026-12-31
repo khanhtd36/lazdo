@@ -35,6 +35,8 @@ func (d *detailModel) filesKey(msg tea.KeyMsg) tea.Cmd {
 			return d.withPRID(copyMenu("folder", copyItem{"Path", folder}, copyItem{"Web URL", d.fileURL(folder)}))
 		}
 		return nil
+	case "i":
+		return d.imageKey()
 	case "z":
 		f.hideTree = !f.hideTree
 		if f.hideTree {

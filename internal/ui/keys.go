@@ -75,6 +75,7 @@ var (
 		{keys: "b", desc: "pipeline runs: open one (the only one opens straight away)", press: "b", hint: "runs"},
 		{keys: "Q", desc: "re-queue a build policy (asks first)", press: "Q"},
 		{keys: "w", desc: "reviewers: add (a, or A required), make required/optional (t), remove (d)", press: "w", hint: "reviewers"},
+		{keys: "i", desc: "view the image nearest the top in full (or click it); h / l step through the others", press: "i", hint: "image"},
 		{keys: "/", desc: "find text; n / N (or p) next / previous match", press: "/", hint: "find"},
 		{keys: "y", desc: "copy menu: URL, branch, ID, title", press: "y", hint: "copy"},
 	}
@@ -103,6 +104,7 @@ var (
 		{keys: "y", desc: "copy the selected lines (none selected: copy menu)", press: "y", hint: "copy"},
 	}
 	filesKeys = []binding{
+		{keys: "i", desc: "view the comments' image nearest the top in full (or click it); h / l step through the others", press: "i"},
 		{keys: "S", desc: "side-by-side ⇄ inline", press: "S", hint: "mode"},
 		{keys: "u", desc: "compare: all changes, since last visit, updates, commits", press: "u", hint: "compare"},
 		{keys: "z", desc: "hide / show the file tree", press: "z"},

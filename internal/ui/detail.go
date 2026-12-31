@@ -61,6 +61,9 @@ type detailModel struct {
 	commentSel int  // index into the selected thread's live comments
 	entryLines []int
 	md         *markdownCache
+	images     *imageStore // nil draws none
+	// overviewImages are the images in the Overview, by its lines.
+	overviewImages []imageSpan
 
 	// Files
 	files     filesView
@@ -357,6 +360,8 @@ func (d *detailModel) onKey(msg tea.KeyMsg) tea.Cmd {
 		d.tab = (d.tab + tabCount - 1) % tabCount
 		return d.onTabChange()
 	case "r":
+		d.images.retry()
+		d.rebuildOverview()
 		return d.reload()
 	case "o":
 		if p := d.selectedPath(); d.tab == tabFiles && p != "" {
@@ -396,6 +401,7 @@ func (d *detailModel) standaloneKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return openURL(d.repo.WebURL+"/commit/"+d.files.cmp.commit, "opened in browser")
 	case "r":
+		d.images.retry()
 		d.files.loadedKey = ""
 		return d.ensureFiles()
 	case "u", "a", "v", "m", "c":

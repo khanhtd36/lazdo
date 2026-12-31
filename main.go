@@ -47,10 +47,11 @@ func main() {
 	}
 	ui.SetVersion(version)
 	ui.UseSymbols(chooseSymbols(*symbols, *ascii, os.Getenv("LAZDO_SYMBOLS")))
+	pics := findImages(os.Getenv("LAZDO_IMAGES"))
 	restore := os.Getenv(restoreEnv)
 	_ = os.Unsetenv(restoreEnv)
 	for {
-		state, err := run(*org, *interval, restore)
+		state, err := run(*org, *interval, restore, pics)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "lazdo:", err)
 			os.Exit(1)
@@ -126,19 +127,42 @@ func chooseSymbols(symbols, ascii bool, env string) bool {
 	return ok && w == utf8.RuneCountInString(ui.SymbolSample)
 }
 
+// images is how the terminal draws pictures.
+type images struct {
+	mode         ui.ImageMode
+	cellW, cellH int // a character cell in pixels
+}
+
+// findImages reads LAZDO_IMAGES (all, ado or off), and turns images off
+// when the terminal doesn't draw them.
+func findImages(env string) images {
+	i := images{mode: ui.ParseImageMode(env)}
+	if i.mode == ui.ImagesOff {
+		return i
+	}
+	var ok bool
+	if i.cellW, i.cellH, ok = termprobe.Graphics(500 * time.Millisecond); !ok {
+		i.mode = ui.ImagesOff
+	}
+	return i
+}
+
 // run shows lazdo, from where restore says, and returns the state to
 // restart with when the user restarts into an installed update.
-func run(org string, interval time.Duration, restore string) (string, error) {
+func run(org string, interval time.Duration, restore string, pics images) (string, error) {
 	pair, err := startPair(org, prefs.Load())
 	if err != nil {
 		return "", err
 	}
 	model := ui.New(ado.NewClientAs(pair.Org, ado.AccountDir(pair.Account), pair.Tenant), interval).Restore(restore)
-	final, err := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+	screen := &ui.ScreenWriter{File: os.Stdout}
+	model = model.WithImages(pics.mode, pics.cellW, pics.cellH, screen)
+	final, err := tea.NewProgram(model, tea.WithOutput(screen), tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 	if err != nil {
 		return "", err
 	}
 	if m, ok := final.(ui.Model); ok {
+		m.FreeImages()
 		if state, restart := m.RestartState(); restart {
 			return state, nil
 		}

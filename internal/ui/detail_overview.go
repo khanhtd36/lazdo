@@ -174,6 +174,8 @@ func (d *detailModel) overviewKey(msg tea.KeyMsg) tea.Cmd {
 		d.scrollToEntry()
 	case "f":
 		d.modal = d.filterMenu()
+	case "i":
+		return d.imageKey()
 	case "b":
 		return d.loadRuns()
 	case "Q":
@@ -301,6 +303,7 @@ func (d *detailModel) rebuildOverview() {
 }
 
 func (d *detailModel) renderOverview() string {
+	d.overviewImages = nil
 	if d.data == nil {
 		if d.err != nil {
 			return styleRed.Render("error: " + d.err.Error())
@@ -315,14 +318,19 @@ func (d *detailModel) renderOverview() string {
 	if strings.TrimSpace(desc) == "" {
 		desc = "_No description._"
 	}
-	main = append(main, strings.Split(d.md.render(d.resolveMentions(desc), mainWidth), "\n")...)
+	text, images := d.md.blocks(d.images, d.resolveMentions(desc), mainWidth, d.overviewPicRows())
+	shiftSpans(images, len(main), 0)
+	main = append(main, text...)
 	activityStart := len(main)
-	activity, offsets := d.renderActivity(mainWidth)
+	activity, offsets, more := d.renderActivity(mainWidth)
+	shiftSpans(more, activityStart, 0)
+	d.overviewImages = append(images, more...)
 	main = append(main, activity...)
 
 	if !d.sideBySide() {
 		all := append(d.renderSidebar(mainWidth), "")
 		d.entryLines = shift(offsets, len(all)+activityStart)
+		shiftSpans(d.overviewImages, len(all), 0)
 		below := make(map[int]ado.Policy, len(d.buildLines))
 		for l, p := range d.buildLines {
 			below[l+len(all)] = p // the side panes lead
@@ -644,7 +652,7 @@ func (d *detailModel) mergeLine() string {
 
 // --- Activity ---
 
-func (d *detailModel) renderActivity(width int) ([]string, []int) {
+func (d *detailModel) renderActivity(width int) ([]string, []int, []imageSpan) {
 	es := d.entries(d.filter)
 	header := fmt.Sprintf("Activity · %s (%d)", d.filter.title(), len(es))
 	if d.filter == filterEverything {
@@ -652,25 +660,28 @@ func (d *detailModel) renderActivity(width int) ([]string, []int) {
 	}
 	out := []string{"", styleSection.Render(header) + styleDim.Render("   f filter · J/K thread · enter open thread · n comment")}
 	offsets := make([]int, len(es))
+	var images []imageSpan
 	for i, e := range es {
 		offsets[i] = len(out)
 		selected := i == d.threadSel
-		out = append(out, d.renderEntry(e, selected, width)...)
+		lines, spans := d.renderEntry(e, selected, width)
+		shiftSpans(spans, len(out), 0)
+		out, images = append(out, lines...), append(images, spans...)
 	}
 	if len(es) == 0 {
 		out = append(out, styleDim.Render("  nothing here"))
 	}
-	return out, offsets
+	return out, offsets, images
 }
 
-func (d *detailModel) renderEntry(e entry, selected bool, width int) []string {
+func (d *detailModel) renderEntry(e entry, selected bool, width int) ([]string, []imageSpan) {
 	marker := "  "
 	if selected {
 		marker = styleSelected.Render("▌ ")
 	}
 	date := styleDim.Render(relTime(time.Since(e.date), e.date))
 	if e.thread == nil {
-		return []string{marker + d.pr.CreatedBy.DisplayName + " created the pull request  " + date}
+		return []string{marker + d.pr.CreatedBy.DisplayName + " created the pull request  " + date}, nil
 	}
 	t := e.thread
 	newTag := ""
@@ -682,7 +693,7 @@ func (d *detailModel) renderEntry(e entry, selected bool, width int) []string {
 		if t.Kind() == "RefUpdate" {
 			lines = append(lines, d.pushedCommits(t, width)...)
 		}
-		return lines
+		return lines, nil
 	}
 
 	status := styleYellow.Render(ado.ThreadStatusTitle(t.Status))
@@ -694,6 +705,7 @@ func (d *detailModel) renderEntry(e entry, selected bool, width int) []string {
 		head += styleDim.Render("  " + t.ThreadContext.FilePath)
 	}
 	lines := []string{head + newTag}
+	var images []imageSpan
 	for i, c := range t.LiveComments() {
 		indent := "    "
 		if c.ParentCommentID != 0 && i > 0 {
@@ -705,12 +717,14 @@ func (d *detailModel) renderEntry(e entry, selected bool, width int) []string {
 		}
 		lines = append(lines, cmark+styleSection.Render(c.Author.DisplayName)+"  "+
 			styleDim.Render(relTime(time.Since(c.PublishedDate), c.PublishedDate)))
-		body := d.md.render(d.resolveMentions(c.Content), max(20, width-len(indent)))
-		for _, l := range strings.Split(body, "\n") {
+		body, spans := d.md.blocks(d.images, d.resolveMentions(c.Content), max(20, width-len(indent)), d.overviewPicRows())
+		shiftSpans(spans, len(lines), len(indent))
+		images = append(images, spans...)
+		for _, l := range body {
 			lines = append(lines, indent+l)
 		}
 	}
-	return lines
+	return lines, images
 }
 
 func (d *detailModel) pushedCommits(t *ado.Thread, width int) []string {

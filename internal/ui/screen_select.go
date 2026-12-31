@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -14,6 +15,9 @@ import (
 // it. A click therefore acts when the button comes up, once it is known not
 // to be a drag. Lines of a diff, a log or a file are the exception: they
 // keep their line selection, which copies the original text.
+
+// pictureCell is a cell of a picture, as text.
+var pictureCell = regexp.MustCompile("\U0010EEEE\\p{M}*")
 
 type point struct{ x, y int }
 
@@ -187,7 +191,8 @@ func (s screenSel) text(lines []string) string {
 		if a >= b {
 			continue
 		}
-		part := strings.TrimRight(ansi.Strip(ansi.Cut(line, a, min(b, ansi.StringWidth(line)))), " ")
+		part := ansi.Strip(ansi.Cut(line, a, min(b, ansi.StringWidth(line))))
+		part = strings.TrimRight(pictureCell.ReplaceAllString(part, ""), " ")
 		if part != "" && strings.Trim(part, "─╭╮╰╯│ ") == "" {
 			continue // a frame's edge
 		}
@@ -204,8 +209,8 @@ func (s screenSel) highlight(view string) string {
 		a, b := s.cells(y, left, right)
 		w := ansi.StringWidth(line)
 		b = min(b, w)
-		if a >= b {
-			continue
+		if a >= b || pictureCell.MatchString(line) {
+			continue // a picture's cells are only right in their own colors
 		}
 		lines[y] = ansi.Cut(line, 0, a) + "\x1b[0m\x1b[7m" + ansi.Strip(ansi.Cut(line, a, b)) + "\x1b[0m" + ansi.Cut(line, b, w)
 	}

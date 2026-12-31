@@ -310,6 +310,7 @@ func (m Model) switchOrg(pair prefs.Pair) (tea.Model, tea.Cmd) {
 	_ = prefs.Load().Use(pair).Save()
 	n := New(ado.NewClientAs(pair.Org, ado.AccountDir(pair.Account), pair.Tenant), m.interval)
 	n.width, n.height = m.width, m.height
+	n.images = m.images
 	n.updates, n.checkingUpdates, n.updating, n.installed, n.updateFailed = m.updates, m.checkingUpdates, m.updating, m.installed, m.updateFailed
 	n.updateRestart = m.updateRestart
 	n.lastCheckout = m.lastCheckout

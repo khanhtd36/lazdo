@@ -123,6 +123,10 @@ _Avoid_: comment (for the whole discussion)
 A thread anchored to a line range on one side, old or new, of a changed file.
 _Avoid_: inline comment, code comment
 
+**Image marker**:
+The text `[image: name]` that stands for an image in a description or comment until its picture is loaded, or for good where the terminal draws no pictures.
+_Avoid_: placeholder (the characters a picture is drawn over)
+
 **Comparison**:
 The two versions a diff shows: the merge base or an earlier push against a later push, or one commit against its parent.
 _Avoid_: diff (for the choice of versions), iteration range

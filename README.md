@@ -225,10 +225,23 @@ Keys specific to a pull request (on top of the ones above):
 | `u` | Files: compare all changes, since my last visit, one update, any two, or commits |
 | `V` | diff: start or clear a line range |
 | `z` | Files: hide / show the file tree |
+| `i` | Overview, Files: view the image nearest the top in full (or click it) |
 
 `enter` steps into a comment thread (then `j`/`k` picks a comment). Comments
 are typed in a text box: `ctrl+s` posts, `ctrl+e` continues the draft in
 `$EDITOR`, `esc` asks before discarding a changed draft.
+
+**Images** in the description and comments show in place in terminals that
+draw pictures by the [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/),
+checked at start-up: PNG, JPEG, GIF (its first frame) and WebP, loaded as
+they scroll into view. `i` or a click fills the screen with one; there
+`h`/`l` step through the others, `o` opens it in the browser, `y` copies
+its URL, `r` retries one that failed and `esc` closes. Elsewhere an image
+is a marker, `[image: name]`, that a click or `i` opens in the browser.
+`LAZDO_IMAGES=ado` loads only images attached in Azure DevOps by itself
+(others when opened), `off` none; the default, `all`, loads any `https`
+image, which tells its server that you viewed it. Your token goes to Azure
+DevOps hosts only, and images are kept in memory, never on disk.
 
 **Mentions:** `@` at the start of a word lists people to mention, fuzzy
 over name and email (`@smr` or `@sam.riv` find Sam Rivera): the pull

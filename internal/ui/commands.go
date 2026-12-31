@@ -235,4 +235,7 @@ func (m *Model) uncover() {
 	c := m.covers[len(m.covers)-1]
 	m.covers = m.covers[:len(m.covers)-1]
 	m.detail, m.project = c.detail, c.project
+	if m.detail != nil {
+		m.detail.resize(m.width, m.height) // both may have changed under it, and its images
+	}
 }

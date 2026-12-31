@@ -209,31 +209,16 @@ func (d *detailModel) rowCache(ch *ado.Change) *diffRows {
 }
 
 func (d *detailModel) threadRows(ch *ado.Change, i int) []string {
-	lines := d.diffLines()
-	if i >= len(lines) {
-		return nil
-	}
-	// On the first line, a comment on the file comes first.
-	first := i != 0 || len(d.fileThreads(ch.Item.Path)) == 0
-	var out []string
-	for ti, t := range d.lineThreads(ch.Item.Path, lines[i]) {
-		out = append(out, d.renderDiffThread(t, "", first && ti == 0 && i == d.files.cursor && d.files.inThread)...)
-	}
-	return out
+	rows, _ := d.threadBlock(ch, i)
+	return rows
 }
 
-// fileThreadRows are the comments on the whole file, drawn above its
-// first line; enter there steps into the first.
 func (d *detailModel) fileThreadRows(ch *ado.Change) []string {
-	ts := d.fileThreads(ch.Item.Path)
-	out := make([]string, 0, 4*len(ts))
-	for ti, t := range ts {
-		out = append(out, d.renderDiffThread(t, "on this file", ti == 0 && d.files.cursor == 0 && d.files.inThread)...)
-	}
-	return out
+	rows, _ := d.fileThreadBlock(ch)
+	return rows
 }
 
-func (d *detailModel) renderDiffThread(t *ado.Thread, label string, selected bool) []string {
+func (d *detailModel) renderDiffThread(t *ado.Thread, label string, selected bool) ([]string, []imageSpan) {
 	width := d.diffWidth() - 6
 	status := styleYellow.Render(ado.ThreadStatusTitle(t.Status))
 	if t.IsResolved() {
@@ -244,6 +229,7 @@ func (d *detailModel) renderDiffThread(t *ado.Thread, label string, selected boo
 		head += styleDim.Render("  " + label)
 	}
 	out := []string{head}
+	var images []imageSpan
 	for ci, c := range t.LiveComments() {
 		mark := "      "
 		if selected && ci == d.files.commentSel {
@@ -251,11 +237,14 @@ func (d *detailModel) renderDiffThread(t *ado.Thread, label string, selected boo
 		}
 		out = append(out, mark+styleSection.Render(c.Author.DisplayName)+"  "+
 			styleDim.Render(relTime(time.Since(c.PublishedDate), c.PublishedDate)))
-		for _, l := range strings.Split(d.md.render(d.resolveMentions(c.Content), max(20, width)), "\n") {
+		body, spans := d.md.blocks(d.images, d.resolveMentions(c.Content), max(20, width), diffPicRows)
+		shiftSpans(spans, len(out), 6)
+		images = append(images, spans...)
+		for _, l := range body {
 			out = append(out, "      "+l)
 		}
 	}
-	return out
+	return out, images
 }
 
 // --- Whole tab ---

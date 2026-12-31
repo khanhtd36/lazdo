@@ -30,7 +30,8 @@ type row struct {
 type Model struct {
 	client   *ado.Client
 	interval time.Duration
-	sel      *screenSel // text dragged over with the mouse
+	sel      *screenSel  // text dragged over with the mouse
+	images   *imageStore // nil when the terminal draws no pictures
 
 	me        ado.Identity
 	sections  []ado.Section
@@ -173,18 +174,48 @@ func (m Model) tick() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.handle(msg)
+	n, ok := next.(Model)
+	if !ok {
+		return next, cmd
+	}
+	if n.detail != nil && n.detail.images != n.images {
+		n.detail.images = n.images
+		n.detail.rebuildOverview()
+	}
+	return n, tea.Batch(cmd, n.syncImages())
+}
+
+func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg.(type) {
+	case editorDoneMsg, accountAddedMsg:
+		m.images.resend() // another program had the screen
+	}
 	if s, ok := msg.(fromClient); ok && s.source() != nil && s.source() != m.client {
 		return m, nil // an answer for the org lazdo has since switched from
 	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		settle := m.images.startResize()
 		m.clampCursor()
 		if m.detail != nil {
 			m.detail.resize(msg.Width, msg.Height)
 		}
 		if m.project != nil {
 			m.project.width, m.project.height = msg.Width, msg.Height
+		}
+		return m, settle
+	case imagesSettledMsg:
+		if m.images.settled(msg) && m.detail != nil {
+			m.detail.rebuildOverview()
+		}
+	case imageLoadedMsg:
+		if m.images != nil {
+			m.images.onLoaded(msg)
+			if m.detail != nil {
+				m.detail.onImageLoaded()
+			}
 		}
 	case projectsLoadedMsg:
 		m.projects.onLoaded(msg)
