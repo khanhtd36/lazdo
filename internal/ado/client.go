@@ -111,7 +111,13 @@ func (c *Client) doAt(ctx context.Context, host, method, path string, query url.
 		u += "?" + query.Encode()
 	}
 	var body io.Reader
-	if in != nil {
+	web := c.http
+	if f, ok := in.(fileBody); ok {
+		body = bytes.NewReader(f)
+		slow := *c.http
+		slow.Timeout = 0 // ctx limits it
+		web = &slow
+	} else if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return err
@@ -128,10 +134,12 @@ func (c *Client) doAt(ctx context.Context, host, method, path string, query url.
 	case nil:
 	case JSONPatch:
 		req.Header.Set("Content-Type", "application/json-patch+json")
+	case fileBody:
+		req.Header.Set("Content-Type", "application/octet-stream")
 	default:
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := c.http.Do(req)
+	resp, err := web.Do(req)
 	if err != nil {
 		return err
 	}

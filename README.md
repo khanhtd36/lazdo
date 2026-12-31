@@ -229,14 +229,24 @@ Keys specific to a pull request (on top of the ones above):
 
 `enter` steps into a comment thread (then `j`/`k` picks a comment). Comments
 are typed in a text box: `ctrl+s` posts, `ctrl+e` continues the draft in
-`$EDITOR`, `esc` asks before discarding a changed draft.
+`$EDITOR`, `esc` asks before discarding a changed draft. The box closes once
+the comment is posted; if that fails the draft stays, to send again.
+
+**Pasting images:** `alt+v` in a comment or the description pastes a
+screenshot, a copied image or copied image files (`ctrl+v` too, where the
+terminal lets it through; in Rex it does). The text gets
+`![image.png](pasted-1)` and a preview shows below it; delete that text to
+drop the image. Images are uploaded to the pull request only when you post
+(`esc` stops an upload), up to 20 MB each: PNG, JPEG, GIF or WebP. Over SSH
+the clipboard is the remote machine's.
 
 **Images** in the description and comments show in place in terminals that
 draw pictures by the [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/),
 checked at start-up: PNG, JPEG, GIF (its first frame) and WebP, loaded as
 they scroll into view. `i` or a click fills the screen with one; there
 `h`/`l` step through the others, `o` opens it in the browser, `y` copies
-its URL, `r` retries one that failed and `esc` closes. Elsewhere an image
+its URL, `r` retries one that failed and `esc` closes. If a picture goes
+blank, `r` draws it again. Elsewhere an image
 is a marker, `[image: name]`, that a click or `i` opens in the browser.
 `LAZDO_IMAGES=ado` loads only images attached in Azure DevOps by itself
 (others when opened), `off` none; the default, `all`, loads any `https`

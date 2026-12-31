@@ -136,6 +136,7 @@ type (
 		text  string
 		err   error
 		leave bool
+		draft *draft // the editor it was written in, open until this
 	}
 )
 
@@ -274,7 +275,27 @@ func (d *detailModel) update(msg tea.Msg) tea.Cmd {
 		if p, ok := d.modal.(*peoplePicker); ok {
 			p.onFound(msg)
 		}
+	case pastedMsg:
+		if e, dr := d.openDraft(); dr != nil && dr == msg.draft && dr.busy == "" {
+			if msg.err != nil {
+				dr.note = msg.err.Error()
+				return nil
+			}
+			return e.onPasted(msg)
+		}
+	case uploadedMsg:
+		if _, dr := d.openDraft(); dr != nil && dr == msg.draft {
+			return dr.onUploaded(msg)
+		}
 	case actionDoneMsg:
+		if _, dr := d.openDraft(); dr != nil && dr == msg.draft {
+			dr.busy = ""
+			if msg.err != nil {
+				dr.note = msg.err.Error()
+				return nil
+			}
+			d.modal = nil
+		}
 		if msg.err != nil {
 			d.status = "error: " + msg.err.Error()
 			return nil

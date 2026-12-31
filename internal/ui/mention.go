@@ -55,7 +55,7 @@ func (d *detailModel) mentionEditor(title, initial string, onSubmit func(string)
 	box := &mentionBox{people: d.mentionPeople, picked: map[string]string{}, prID: d.pr.ID, client: d.client, cache: d.people}
 	box.live = d.people != nil && d.people.loaded && d.people.err != nil
 	shown := box.shrink(initial, d.mentionPeople())
-	e := newEditor(title, shown, d.width, func(content string) tea.Cmd { return onSubmit(box.expand(content)) })
+	e := d.newEditor(title, shown, func(content string) tea.Cmd { return onSubmit(box.expand(content)) })
 	e.mention = box
 	return e
 }

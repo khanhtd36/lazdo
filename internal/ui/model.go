@@ -234,7 +234,8 @@ func (m Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.project != nil {
 			return m, m.project.update(msg)
 		}
-	case prRunsMsg, requeuedMsg, runWaitTickMsg, runWaitMsg, peopleTickMsg, peopleFoundMsg:
+	case prRunsMsg, requeuedMsg, runWaitTickMsg, runWaitMsg, peopleTickMsg, peopleFoundMsg,
+		pastedMsg, uploadedMsg:
 		if m.detail != nil {
 			return m, m.detail.update(msg)
 		}

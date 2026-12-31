@@ -169,21 +169,25 @@ type editorModal struct {
 	onSubmit func(content string) tea.Cmd
 	initial  string      // text the editor opened with; esc only asks if it changed
 	mention  *mentionBox // @ lists people to mention; nil where nothing can be
+	draft    *draft
 }
 
-func newEditor(title, initial string, width int, onSubmit func(string) tea.Cmd) *editorModal {
+func (d *detailModel) newEditor(title, initial string, onSubmit func(string) tea.Cmd) *editorModal {
 	ta := textarea.New()
 	ta.ShowLineNumbers = false
 	ta.CharLimit = 0
-	ta.SetWidth(min(100, max(40, width-10)))
+	ta.SetWidth(d.editorWidth())
 	ta.SetHeight(10)
 	ta.SetValue(initial)
 	ta.Cursor.SetMode(cursor.CursorStatic) // a blinking cursor needs tick messages we don't route
 	ta.Focus()
-	return &editorModal{title: title, ta: ta, onSubmit: onSubmit, initial: initial}
+	return &editorModal{title: title, ta: ta, onSubmit: onSubmit, initial: initial, draft: &draft{d: d}}
 }
 
 func (e *editorModal) update(msg tea.KeyMsg) (modal, tea.Cmd) {
+	if e.draft.waiting(msg) {
+		return e, nil
+	}
 	if e.mentionKey(msg) {
 		return e, nil
 	}
@@ -198,12 +202,20 @@ func (e *editorModal) update(msg tea.KeyMsg) (modal, tea.Cmd) {
 		if content == "" {
 			return e, statusCmd("comment is empty")
 		}
-		return nil, e.onSubmit(content)
+		return e, e.draft.send(content, e.onSubmit)
 	case "ctrl+e":
 		return e, e.openEditor()
+	case "ctrl+v", "alt+v":
+		return e, e.draft.paste()
 	}
 	var cmd tea.Cmd
 	e.ta, cmd = e.ta.Update(msg)
+	if path, n, ok := e.draft.typedPath(msg); ok {
+		for range n {
+			e.ta, _ = e.ta.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		}
+		cmd = tea.Batch(cmd, e.draft.pasteFile(path))
+	}
 	return e, tea.Batch(cmd, e.afterTyping())
 }
 
@@ -260,13 +272,23 @@ func editorCommand() (string, []string) {
 }
 
 func (e *editorModal) view(int) string {
-	hint := "ctrl+s post · ctrl+e open in $EDITOR · esc cancel"
+	hint := "ctrl+s post · alt+v paste image · ctrl+e open in $EDITOR · esc cancel"
 	if e.mention != nil {
 		hint = "@ mention · " + hint
 		if e.mention.open {
 			hint = "↑/↓ pick · tab or enter insert · esc close the list"
 		}
 	}
-	return styleModal.Render(styleSection.Render(e.title) + "\n\n" + e.ta.View() + e.mentionView(e.ta.Width()) + "\n\n" +
-		styleDim.Render(hint))
+	return styleModal.Render(styleSection.Render(e.title) + "\n\n" + e.ta.View() + e.mentionView(e.ta.Width()) + e.draft.d.previewView(e) + "\n\n" +
+		e.draft.foot(hint, e.ta.Width()))
 }
+
+func (e *editorModal) draftText() (*draft, string) { return e.draft, e.ta.Value() }
+
+func (e *editorModal) onPasted(msg pastedMsg) tea.Cmd {
+	e.ta.InsertString(msg.text + e.draft.add(msg.images))
+	return e.afterTyping()
+}
+
+// previewRows is what the text box and the lines around it leave.
+func (e *editorModal) previewRows() int { return max(0, min(previewRowsMax, e.draft.d.height-20)) }

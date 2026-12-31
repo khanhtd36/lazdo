@@ -329,9 +329,10 @@ func TestPREditorEnterSavesFromTitleOnly(t *testing.T) {
 	enter := tea.KeyMsg{Type: tea.KeyEnter}
 
 	p.title.SetValue("fix: something better")
-	if m, _ := p.update(enter); m != nil {
-		t.Fatalf("enter in the title should save and close, got %T", m)
+	if m, _ := p.update(enter); m != p || p.draft.busy == "" {
+		t.Fatalf("enter in the title should save, got %T", m)
 	}
+	p.draft.busy = ""
 
 	p.title.SetValue("  ")
 	if m, _ := p.update(enter); m != p {

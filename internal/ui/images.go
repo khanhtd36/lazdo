@@ -305,7 +305,8 @@ func (s *imageStore) dropOldest(over int, size func(*picture) int, drop func(*pi
 	}
 }
 
-// retry lets failed pictures load again.
+// retry lets failed pictures load again, and has the terminal told of the
+// others anew: it may have dropped them without a word.
 func (s *imageStore) retry() {
 	if s == nil {
 		return
@@ -315,6 +316,7 @@ func (s *imageStore) retry() {
 			p.state, p.err = imageIdle, nil
 		}
 	}
+	s.resend()
 }
 
 // startResize blanks the pictures until the screen has kept its size for a
@@ -335,6 +337,7 @@ func (s *imageStore) settled(msg imagesSettledMsg) bool {
 		return false
 	}
 	s.resizing = 0
+	s.resend() // a resized terminal may have lost them
 	return true
 }
 
@@ -478,6 +481,9 @@ func (m Model) syncImages() tea.Cmd {
 	if v, ok := m.modal.(*imageViewer); ok {
 		cmd, _ := m.images.sync(m.detail.client, []shown{v.shown()})
 		return cmd
+	}
+	if e, dr := m.detail.openDraft(); dr != nil && m.modal == nil {
+		return m.detail.syncPreviews(e)
 	}
 	if m.modal != nil || m.detail.modal != nil {
 		return nil

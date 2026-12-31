@@ -21,11 +21,12 @@ type prEditor struct {
 	title               textinput.Model
 	desc                textarea.Model
 	onDesc              bool
+	draft               *draft
 	initTitle, initDesc string
 }
 
 func (d *detailModel) newPREditor() *prEditor {
-	w := min(100, max(40, d.width-10))
+	w := d.editorWidth()
 	title := textinput.New()
 	title.CharLimit = 0
 	title.Width = w - 2
@@ -36,10 +37,11 @@ func (d *detailModel) newPREditor() *prEditor {
 	desc.ShowLineNumbers = false
 	desc.CharLimit = 0
 	desc.SetWidth(w)
-	desc.SetHeight(min(16, max(6, d.height-14)))
 	desc.SetValue(d.data.Description)
 	desc.Cursor.SetMode(cursor.CursorStatic)
-	return &prEditor{d: d, title: title, desc: desc, initTitle: d.pr.Title, initDesc: d.data.Description}
+	p := &prEditor{d: d, draft: &draft{d: d}, title: title, desc: desc, initTitle: d.pr.Title, initDesc: d.data.Description}
+	p.fitDesc()
+	return p
 }
 
 func (p *prEditor) changed() bool {
@@ -47,6 +49,9 @@ func (p *prEditor) changed() bool {
 }
 
 func (p *prEditor) update(msg tea.KeyMsg) (modal, tea.Cmd) {
+	if p.draft.waiting(msg) {
+		return p, nil
+	}
 	switch msg.String() {
 	case "esc":
 		if p.changed() {
@@ -54,14 +59,7 @@ func (p *prEditor) update(msg tea.KeyMsg) (modal, tea.Cmd) {
 		}
 		return nil, nil
 	case "tab", "shift+tab":
-		p.onDesc = !p.onDesc
-		if p.onDesc {
-			p.title.Blur()
-			p.desc.Focus()
-		} else {
-			p.desc.Blur()
-			p.title.Focus()
-		}
+		p.focus(!p.onDesc)
 		return p, nil
 	case "ctrl+s":
 		return p.save()
@@ -71,14 +69,27 @@ func (p *prEditor) update(msg tea.KeyMsg) (modal, tea.Cmd) {
 		}
 	case "ctrl+e":
 		return p, editExternally(joinEditForm(p.title.Value(), p.desc.Value()))
+	case "ctrl+v", "alt+v":
+		return p, p.draft.paste()
 	}
-	var cmd tea.Cmd
+	cmd := p.typeKey(msg)
+	if path, n, ok := p.draft.typedPath(msg); ok {
+		for range n {
+			p.typeKey(tea.KeyMsg{Type: tea.KeyBackspace})
+		}
+		cmd = tea.Batch(cmd, p.draft.pasteFile(path))
+	}
+	p.fitDesc()
+	return p, cmd
+}
+
+func (p *prEditor) typeKey(msg tea.KeyMsg) (cmd tea.Cmd) {
 	if p.onDesc {
 		p.desc, cmd = p.desc.Update(msg)
 	} else {
 		p.title, cmd = p.title.Update(msg)
 	}
-	return p, cmd
+	return cmd
 }
 
 func (p *prEditor) editorDone(msg editorDoneMsg) tea.Cmd {
@@ -100,7 +111,7 @@ func (p *prEditor) edits() (newTitle, newDesc *string, refused string) {
 		return nil, nil, "a pull request needs a title"
 	case utf8.RuneCountInString(title) > ado.MaxTitleLength:
 		return nil, nil, fmt.Sprintf("the title is over %d characters", ado.MaxTitleLength)
-	case utf8.RuneCountInString(desc) > ado.MaxDescriptionLength:
+	case utf8.RuneCountInString(p.draft.expand(desc)) > ado.MaxDescriptionLength:
 		return nil, nil, fmt.Sprintf("the description is over %d characters", ado.MaxDescriptionLength)
 	}
 	if title != p.initTitle {
@@ -128,8 +139,17 @@ func (p *prEditor) save() (modal, tea.Cmd) {
 		return nil, statusCmd("nothing changed")
 	}
 	d := p.d
-	return nil, d.act(strings.Join(saved, " and ")+" saved", false, func(ctx context.Context, pr ado.PullRequest) error {
-		return d.client.EditPR(ctx, pr, newTitle, newDesc)
+	send := ""
+	if newDesc != nil {
+		send = *newDesc
+	}
+	return p, p.draft.send(send, func(desc string) tea.Cmd {
+		if newDesc != nil {
+			newDesc = &desc
+		}
+		return d.act(strings.Join(saved, " and ")+" saved", false, func(ctx context.Context, pr ado.PullRequest) error {
+			return d.client.EditPR(ctx, pr, newTitle, newDesc)
+		})
 	})
 }
 
@@ -158,10 +178,10 @@ func (p *prEditor) view(int) string {
 		label("Title", !p.onDesc) + "  " + counter(strings.TrimSpace(p.title.Value()), ado.MaxTitleLength),
 		"  " + p.title.View(),
 		"",
-		label("Description (markdown)", p.onDesc) + "  " + counter(p.desc.Value(), ado.MaxDescriptionLength),
-		p.desc.View(),
+		label("Description (markdown)", p.onDesc) + "  " + counter(p.draft.expand(p.desc.Value()), ado.MaxDescriptionLength),
+		p.desc.View() + p.d.previewView(p),
 		"",
-		styleDim.Render(save + " · tab next field · ctrl+e open in $EDITOR · esc cancel"),
+		p.draft.foot(save+" · tab next field · alt+v paste image · ctrl+e open in $EDITOR · esc cancel", p.d.editorWidth()),
 	}, "\n"))
 }
 
@@ -176,4 +196,43 @@ func joinEditForm(title, desc string) string {
 func splitEditForm(s string) (title, desc string) {
 	title, rest, _ := strings.Cut(s, "\n")
 	return strings.TrimSpace(title), strings.TrimRight(strings.TrimLeft(rest, "\n"), "\n")
+}
+
+func (p *prEditor) focus(desc bool) {
+	p.onDesc = desc
+	if desc {
+		p.title.Blur()
+		p.desc.Focus()
+	} else {
+		p.desc.Blur()
+		p.title.Focus()
+	}
+}
+
+func (p *prEditor) draftText() (*draft, string) { return p.draft, p.desc.Value() }
+
+// onPasted puts text where the cursor is; images only go in the
+// description.
+func (p *prEditor) onPasted(msg pastedMsg) tea.Cmd {
+	if len(msg.images) > 0 {
+		p.focus(true)
+	}
+	if p.onDesc {
+		p.desc.InsertString(msg.text + p.draft.add(msg.images))
+	} else {
+		p.typeKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(strings.Join(strings.Fields(msg.text), " "))})
+	}
+	p.fitDesc()
+	return nil
+}
+
+func (p *prEditor) previewRows() int { return max(0, min(previewRowsMax, p.d.height-22)) }
+
+// fitDesc gives the description the height the previews leave.
+func (p *prEditor) fitDesc() {
+	room := p.d.height - 14
+	if view := p.d.previewView(p); view != "" {
+		room -= strings.Count(view, "\n")
+	}
+	p.desc.SetHeight(min(16, max(6, room)))
 }
